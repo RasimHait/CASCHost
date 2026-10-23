@@ -114,35 +114,24 @@ break every DB2 / hotfix that references them. Deleted files keep their entry fo
 
 ## Client setup
 
-The client gets its build from the version service (`versions` / `cdns`), CASCHost serves both.
-
-### Patched executable
-
-`CASCPatcher` rewrites the version service url in the client executable:
-
-```bash
-dotnet CASCPatcher.dll "C:\Games\World of Warcraft\_retail_\Wow.exe" cdn.myserver.com --ignore-build-info
-```
-
-* Writes `Wow_CASCHost.exe` next to the original, `--in-place` overwrites `Wow.exe` and keeps `Wow.exe.bak`
-* `--ignore-build-info` makes the client always take the build from CASCHost instead of the install's `.build.info`
-* The host must fit into the original string (31 characters on retail)
-* Retail clients check their own integrity, a statically patched executable may close shortly after starting
+The client gets its build from the version service (`versions` / `cdns`), CASCHost serves both. If the install has a
+`.build.info` the client prefers it, so it has to be redirected one of these ways.
 
 ### Launcher
 
-Launchers that take a version url must be given a template, the client fills in region, product and file:
+Launchers that redirect the version service must be given a url template, the client fills in region, product and file:
 
 ```
 --versionurl "http://localhost:5100/%s/%s/%s"
 ```
 
 A fixed url (e.g. `http://localhost:5100/versions`) makes the client read `versions` as `cdns` and fail with `invalid cdn string`.
+Remove or rename the install's `.build.info`, otherwise the client keeps using Blizzard's build.
 
-### Without a patched client
+### The install's .build.info
 
-Copy `wwwroot\Output\.build.info` over the install's `.build.info` after every rebuild. Keep the original, the Battle.net
-app will repair the install otherwise.
+Copy `wwwroot\Output\.build.info` over the install's `.build.info` after every rebuild. Keep a copy of the original and
+don't start the game through the Battle.net app, it will repair the install.
 
 ## Troubleshooting
 
@@ -162,7 +151,6 @@ Clearing `wwwroot\Output` and rebuilding fixes most issues, the database keeps t
 
 ## Tools
 
-* **CASCPatcher** - client executable patcher, see [Patched executable](#patched-executable)
 * **CASCExtractor** - extracts the system files of a build from a local install into `_SystemFiles` (place it next to `.build.info`). Useful when Blizzard no longer hosts a build. Not tested with 11.x+ installs
 
 ## Thanks
