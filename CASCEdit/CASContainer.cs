@@ -2,17 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using CASCEdit.Structs;
-using CASCEdit.Helpers;
 using CASCEdit.Handlers;
 using CASCEdit.Logging;
 using CASCEdit.Configs;
-using CASCEdit.Patch;
 using CASCEdit.IO;
-using System.Security.Cryptography;
-using CASCEdit;
 using System.Collections.Concurrent;
 using System.Threading.Tasks.Dataflow;
 
@@ -211,10 +206,10 @@ namespace CASCEdit
             LocalIndexHandler = new LocalIndexHandler();
         }
 
-        public static void OpenCdnIndices(bool load)
+        public static void OpenCdnIndices()
         {
             if (CDNConfig != null)
-                CDNIndexHandler = new CDNIndexHandler(load);
+                CDNIndexHandler = new CDNIndexHandler();
         }
 
         public static void OpenEncoding()
@@ -411,9 +406,6 @@ namespace CASCEdit
         public static void Save()
 		{
 			Settings.Cache?.Clean();
-
-            //Patch exe
-            //Patcher.Run("http://" + CASContainer.Settings.Host);
 
             // Entries
             var entries = SaveEntries().Result;

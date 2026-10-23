@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace CASCEdit.Configs
 {
@@ -56,47 +55,6 @@ namespace CASCEdit.Configs
         public void AddOrSet(string key, params string[] values) => Data[key] = values.ToList();
 
         public IEnumerable<string> Keys => Data.Keys.Where(x => !x.StartsWith("_BLANK_"));
-
-        /// <summary>
-        /// Removes an archive from a list key and its paired "-index-size" key (e.g. archives / archives-index-size)
-        /// </summary>
-        public void RemoveArchive(string key, string archive)
-        {
-            if (!Data.ContainsKey(key) || string.IsNullOrWhiteSpace(archive))
-                return;
-
-            string sizeKey = key + "-index-size";
-            int index = Data[key].IndexOf(archive);
-            if (index < 0)
-                return;
-
-            Data[key].RemoveAt(index);
-            if (Data.ContainsKey(sizeKey) && index < Data[sizeKey].Count)
-                Data[sizeKey].RemoveAt(index);
-        }
-
-        /// <summary>
-        /// Adds an archive to a list key, keeping it sorted and the paired "-index-size" key aligned
-        /// </summary>
-        public void AddArchive(string key, string archive, long indexSize)
-        {
-            if (!Data.ContainsKey(key))
-                Data[key] = new List<string>();
-
-            RemoveArchive(key, archive);
-
-            var comparer = new HashComparer();
-            var list = Data[key];
-            int index = list.FindIndex(x => comparer.Compare(x, archive) > 0);
-            if (index < 0)
-                index = list.Count;
-
-            list.Insert(index, archive);
-
-            string sizeKey = key + "-index-size";
-            if (Data.ContainsKey(sizeKey))
-                Data[sizeKey].Insert(Math.Min(index, Data[sizeKey].Count), indexSize.ToString());
-        }
 
         public MD5Hash GetKey(string key)
         {

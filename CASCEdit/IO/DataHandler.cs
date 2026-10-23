@@ -7,24 +7,16 @@ using System.Text;
 using System.Threading.Tasks;
 using CASCEdit.Helpers;
 using CASCEdit.Structs;
-using System.ComponentModel;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
-using System.Collections.Concurrent;
-using CASCEdit.Patch;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks.Dataflow;
 
 namespace CASCEdit.IO
 {
-	[Flags]
 	public enum WriteMode
 	{
-		Data = 1,
-		CDN = 2,
-		AllFiles = Data | CDN
+		CDN = 2 // loose BLTE files in the output
 	}
 
 	public class DataHandler
@@ -231,9 +223,6 @@ namespace CASCEdit.IO
 		{
 			CASContainer.Logger.LogInformation("Writing data...");
 
-			var path = Path.Combine(CASContainer.Settings.OutputPath, "Data", "data");
-			string filename = "dummy.000";
-
 			// single files are written like Blizzard's: 256K blocks with a block table ("b:{256K*=z}")
 			string espec = null;
 			if (entries.Length == 1 && entries[0].Split && entries[0].Raw != null)
@@ -245,16 +234,6 @@ namespace CASCEdit.IO
 			// blocks are independent, compress them on every core
 			Parallel.ForEach(entries, entry => entry.Encode());
 
-			// calculate local data file
-			if (mode.HasFlag(WriteMode.Data))
-			{
-				Directory.CreateDirectory(path);
-
-				long requiredBytes = entries.Sum(x => x.Data.Length) + 38 + (entries.Count() > 1 ? 5 : 0) + (entries.Count() * 24);
-				if (mode.HasFlag(WriteMode.Data))
-					filename = GetDataFile(requiredBytes);
-			}
-
 			using (var md5 = MD5.Create())
 			using (MemoryStream ms = new MemoryStream())
 			using (BinaryWriter bw = new BinaryWriter(ms, Encoding.ASCII))
@@ -265,7 +244,7 @@ namespace CASCEdit.IO
 				// always with a block table - modern clients reject headerless BLTEs
 				uint headersize = 24 * (uint)entries.Length + 12;
 
-				// Archive Header
+				// Archive Header - 30 bytes, not part of the output but CompressedSize includes them
 				bw.Write(new byte[16]); // MD5 hash
 				bw.Write((uint)0); // Size
 				bw.Write(new byte[0xA]); // Unknown
@@ -275,22 +254,18 @@ namespace CASCEdit.IO
 				bw.WriteUInt32BE(headersize);
 
 				// Chunkinfo
-				if (headersize > 0)
-				{
-					bw.Write((byte)15); // Flags
-					bw.WriteUInt24BE((uint)entries.Count());
+				bw.Write((byte)15); // Flags
+				bw.WriteUInt24BE((uint)entries.Count());
 
-					// Entries
-					foreach (var entry in entries)
-					{
-						bw.WriteUInt32BE(entry.CompressedSize);
-						bw.WriteUInt32BE(entry.DecompressedSize);
-						bw.Write(md5.ComputeHash(entry.Data)); // Checksum
-					}
+				foreach (var entry in entries)
+				{
+					bw.WriteUInt32BE(entry.CompressedSize);
+					bw.WriteUInt32BE(entry.DecompressedSize);
+					bw.Write(md5.ComputeHash(entry.Data)); // Checksum
 				}
 
 				// ESpec describing exactly how this BLTE is laid out - modern clients reject files that don't match
-				espec = espec ?? GetESpec(entries, headersize);
+				espec = espec ?? GetESpec(entries);
 
 				// Write data
 				foreach (var entry in entries)
@@ -299,9 +274,9 @@ namespace CASCEdit.IO
 					Array.Resize(ref entry.Data, 0);
 				}
 
-				// Compute header hash
+				// EKey is the MD5 of the BLTE header
 				bw.BaseStream.Position = posStart + 30;
-				byte[] buffer = new byte[(headersize == 0 ? bw.BaseStream.Length - bw.BaseStream.Position : headersize)];
+				byte[] buffer = new byte[headersize];
 				bw.BaseStream.Read(buffer, 0, buffer.Length);
 				var hash = md5.ComputeHash(buffer);
 
@@ -317,32 +292,13 @@ namespace CASCEdit.IO
 				bw.Write(hash.Reverse().ToArray()); // Write Hash
 				bw.Write(blte.CompressedSize); // Write Length
 
-				// Update .data file
-				if (mode.HasFlag(WriteMode.Data))
-				{
-					Directory.CreateDirectory(path);
-
-					using (FileStream fs = new FileStream(Path.Combine(path, filename), FileMode.OpenOrCreate, FileAccess.ReadWrite))
-					{
-						fs.Seek(0, SeekOrigin.End);
-						blte.Offset = (ulong)fs.Position;
-
-						ms.Position = 0;
-						ms.CopyTo(fs);
-						fs.Flush();
-					}
-				}
-
 				// Output raw
-				if (mode.HasFlag(WriteMode.CDN))
+				blte.OutPath = Path.Combine(CASContainer.Settings.OutputPath, Helper.GetCDNPath(blte.EKey.ToString(), "data"));
+				using (FileStream fs = new FileStream(blte.OutPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
 				{
-					blte.OutPath = Path.Combine(CASContainer.Settings.OutputPath, Helper.GetCDNPath(blte.EKey.ToString(), "data"));
-					using (FileStream fs = new FileStream(blte.OutPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
-					{
-						ms.Position = 30; // Skip header
-						ms.CopyTo(fs);
-						fs.Flush();
-					}
+					ms.Position = 30; // Skip header
+					ms.CopyTo(fs);
+					fs.Flush();
 				}
 
 				return blte;
@@ -352,34 +308,14 @@ namespace CASCEdit.IO
 
 
 		/// <summary>
-		/// "z"/"n" for a single headerless block, otherwise "b:{size=z,...,*=n}" with each block's decompressed size
+		/// "b:{size=z,...,*=n}" with each block's decompressed size
 		/// </summary>
-		private static string GetESpec(CASFile[] entries, uint headersize)
+		private static string GetESpec(CASFile[] entries)
 		{
 			string Mode(CASFile file) => ((char)file.Data[0]).ToString().ToLowerInvariant();
 
-			if (headersize == 0)
-				return Mode(entries[0]);
-
 			var blocks = entries.Select((e, i) => i == entries.Length - 1 ? $"*={Mode(e)}" : $"{e.DecompressedSize}={Mode(e)}");
 			return "b:{" + string.Join(",", blocks) + "}";
-		}
-
-		private static string GetDataFile(long bytes)
-		{
-			string path = Path.Combine(CASContainer.BasePath, "Data", "data");
-			string prevDataFile = Directory.EnumerateFiles(path, "data.*").OrderByDescending(x => x).First();
-			long remaining = (0x40000000L - new FileInfo(prevDataFile).Length);
-
-			if (remaining > bytes) // < 1GB space check
-			{
-				return prevDataFile;
-			}
-			else
-			{
-				int ext = int.Parse(Path.GetExtension(prevDataFile).TrimStart('.')) + 1;
-				return Path.Combine(path, "data." + ext.ToString("D3")); // make a new .data file
-			}
 		}
 	}
 }

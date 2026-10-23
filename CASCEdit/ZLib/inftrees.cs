@@ -2,8 +2,6 @@
 // Copyright (C) 1995-2010 Mark Adler
 // Copyright (C) 2007-2011 by the Authors
 // For conditions of distribution and use, see copyright notice in License.txt
-using System;
-
 namespace CASCEdit.ZLib
 {
     public static partial class zlib

@@ -27,8 +27,6 @@
 //          Algorithms, p290.
 //          Addison-Wesley, 1983. ISBN 0-201-06672-6.
 
-using System;
-
 namespace CASCEdit.ZLib
 {
     public static partial class zlib

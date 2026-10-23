@@ -1,33 +1,16 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using CASCEdit.Structs;
-using CASCEdit.Helpers;
+﻿using CASCEdit.Helpers;
 
 namespace CASCEdit.Structs
 {
-    public class IndexBlock
-    {
-        public List<IndexEntry> Entries = new List<IndexEntry>();
-        public uint Padding;
-    }
-
     public class IndexEntry
     {
         public MD5Hash EKey;
-        public ushort ArchiveIndex;
         public uint Offset;
         public uint Size;
-        
-        public int EntrySize => 16 + 4 + 4;
     }
 
     public class IndexFooter
     {
-        public byte[] IndexBlockHash; // ChecksumSize
-        public byte[] TOCHash; // ChecksumSize
         public byte Version = 1;
         public byte _11 = 0;
         public byte _12 = 0;

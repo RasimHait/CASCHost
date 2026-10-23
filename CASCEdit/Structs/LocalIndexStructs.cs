@@ -1,17 +1,10 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using CASCEdit.Helpers;
+﻿using System.Collections.Generic;
 
 namespace CASCEdit.Structs
 {
     public class LocalIndexHeader
     {
         public string BaseFile;
-        public bool Changed = false;
 
         public uint HeaderHashSize; // usually 0x10
         public uint HeaderHash;
@@ -37,7 +30,6 @@ namespace CASCEdit.Structs
         public ulong Archive;
         public ulong Offset;
 
-
         public ulong ArchiveOffset // UInt40 (5 bytes)
         {
             get => Offset | (Archive << 30);
@@ -47,12 +39,5 @@ namespace CASCEdit.Structs
                 Offset = value & 0x3FFFFFFF; // bottom 30 bits = offset
             }
         }
-    }
-
-    public class LocalIndexSpace
-    {
-        public ulong Archive;
-        public ulong Offset;
-        public ulong Size;
     }
 }

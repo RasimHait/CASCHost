@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using CASCEdit.Handlers;
 using CASCEdit.IO;
 
 namespace CASCEdit.Configs

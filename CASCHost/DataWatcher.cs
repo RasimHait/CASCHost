@@ -1,18 +1,15 @@
 using CASCEdit;
 using CASCEdit.Structs;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace CASCHost
 {
@@ -165,7 +162,7 @@ namespace CASCHost
 
 			//Open the CASC Container
 			CASContainer.Open(settings);
-			CASContainer.OpenCdnIndices(false);
+			CASContainer.OpenCdnIndices();
 			CASContainer.OpenEncoding();
 			CASContainer.OpenRoot(settings.Locale, Startup.Settings.MinimumFileDataId);
 

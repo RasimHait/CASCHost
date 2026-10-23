@@ -1,14 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using CASCEdit.Helpers;
 using CASCEdit.Structs;
-using System.Threading.Tasks;
-using System.Diagnostics;
 using CASCEdit.IO;
 
 namespace CASCEdit.Handlers
@@ -415,23 +412,6 @@ namespace CASCEdit.Handlers
 		#endregion
 
 
-		public void RemoveDeleted()
-		{
-			if (CASContainer.Settings?.Cache == null)
-				return;
-
-			var entries = GlobalRoot.Entries.Where(x => x.FileDataId >= minimumId).ToList(); // avoid collection change errors
-			foreach (var e in entries)
-			{
-				if (!CASContainer.Settings.Cache.HasId(e.FileDataId))
-				{
-					GlobalRoot.Entries.Remove(e);
-					File.Delete(Path.Combine(CASContainer.Settings.OutputPath, Helper.GetCDNPath(e.CEKey.ToString(), "data")));
-				}
-			}
-
-		}
-
 		public void AddEntry(string path, CASResult file)
 		{
 			var cache = CASContainer.Settings.Cache;
@@ -623,26 +603,6 @@ namespace CASCEdit.Handlers
 
 		#region File Methods
 
-		public BLTEStream OpenFile(string cascpath)
-		{
-			var entry = GetEntry(cascpath);
-			if (entry != null && CASContainer.EncodingHandler.CEKeys.TryGetValue(entry.CEKey, out EncodingCEKeyPageTable enc))
-			{
-				LocalIndexEntry idxInfo = CASContainer.LocalIndexHandler.GetIndexInfo(enc.EKeys[0]);
-				if (idxInfo != null)
-				{
-					var path = Path.Combine(CASContainer.BasePath, "Data", "data", string.Format("data.{0:D3}", idxInfo.Archive));
-					return DataHandler.Read(path, idxInfo);
-				}
-				else
-				{
-					return DataHandler.ReadDirect(Path.Combine(CASContainer.Settings.OutputPath, Helper.GetCDNPath(enc.EKeys[0].ToString(), "data")));
-				}
-			}
-
-			return null;
-		}
-
 		public void AddFile(string filepath, string cascpath, EncodingType encoding = EncodingType.ZLib, byte compression = 9)
 		{
 			if (!File.Exists(filepath))
@@ -692,10 +652,7 @@ namespace CASCEdit.Handlers
 				foreach(var entry in entries)
 				{
 					if (CASContainer.EncodingHandler.CEKeys.TryGetValue(entry.CEKey, out EncodingCEKeyPageTable enc))
-					{
 						CASContainer.DownloadHandler?.RemoveEntry(enc.EKeys[0]); // remove from download
-						CASContainer.CDNIndexHandler?.RemoveEntry(enc.EKeys[0]); // remove from cdn index
-					}
 
 					root.Entries.Remove(entry);
 					Changes.Add(new RootChange() { Chunk = root, FileDataId = entry.FileDataId, OldCKey = entry.CEKey });

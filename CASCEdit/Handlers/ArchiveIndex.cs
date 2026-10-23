@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 using CASCEdit.Helpers;
 using CASCEdit.Structs;
 
@@ -84,7 +82,10 @@ namespace CASCEdit.Handlers
 			}
 		}
 
-		public string Write(string configKey = "archives")
+		/// <summary>
+		/// Saves the index to the output and sets configKey / configKey-size in the CDN Config
+		/// </summary>
+		public string Write(string configKey)
 		{
 			using (var md5 = MD5.Create())
 			using (var ms = new MemoryStream())
@@ -168,16 +169,8 @@ namespace CASCEdit.Handlers
 				}
 
 				//Update CDN Config
-				if (configKey == "archives")
-				{
-					CASContainer.CDNConfig.RemoveArchive("archives", Path.GetFileNameWithoutExtension(BaseFile));
-					CASContainer.CDNConfig.AddArchive("archives", filename, ms.Length);
-				}
-				else
-				{
-					CASContainer.CDNConfig.Set(configKey, filename);
-					CASContainer.CDNConfig.Set(configKey + "-size", ms.Length.ToString());
-				}
+				CASContainer.CDNConfig.Set(configKey, filename);
+				CASContainer.CDNConfig.Set(configKey + "-size", ms.Length.ToString());
 
 				return path;
 			}

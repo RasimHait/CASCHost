@@ -4,8 +4,6 @@
 
 // Based on the automatically by makefixed() generated inffixed.h.
 
-using System;
-
 namespace CASCEdit.ZLib
 {
     public static partial class zlib

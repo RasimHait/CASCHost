@@ -1,7 +1,4 @@
 ﻿using CASCEdit.Helpers;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace CASCEdit
 {
@@ -12,9 +9,6 @@ namespace CASCEdit
         public uint CompressedSize;
         public uint DecompressedSize;
         public string ESpec; // encoding specification of the written BLTE
-
-        public ulong Archive;
-        public ulong Offset;
 
         public string Path;
         public string OutPath;

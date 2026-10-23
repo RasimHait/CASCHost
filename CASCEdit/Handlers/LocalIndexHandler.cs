@@ -1,14 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using CASCEdit.Handlers;
 using CASCEdit.Helpers;
 using CASCEdit.Structs;
-using CASCEdit.IO;
 
 namespace CASCEdit.Handlers
 {
@@ -17,7 +13,6 @@ namespace CASCEdit.Handlers
         public List<LocalIndexHeader> LocalIndices = new List<LocalIndexHeader>();
 
         private List<string> Files = new List<string>();
-        private const int CHUNK_SIZE = 0xC0000;
 
         public LocalIndexHandler()
         {
@@ -57,8 +52,6 @@ namespace CASCEdit.Handlers
                     br.BaseStream.Position = 0x28;
                     for (int i = 0; i < index.EntriesSize / 18; i++)
                     {
-                        var s = br.BaseStream.Position;
-
                         LocalIndexEntry entry = new LocalIndexEntry()
                         {
                             Key = br.ReadBytes(9),
@@ -74,143 +67,11 @@ namespace CASCEdit.Handlers
             }
         }
 
-        public void AddEntry(CASResult blte)
-        {
-            var entry = new LocalIndexEntry()
-            {
-                Archive = blte.Archive,
-                Key = blte.EKey.Value.Take(9).ToArray(),
-                Offset = blte.Offset,
-                Size = blte.CompressedSize
-            };
-
-            var idx = LocalIndices.First(x => x.BucketIndex == GetBucket(entry.Key));
-            var existing = idx.Entries.FirstOrDefault(x => x.Key.SequenceEqual(entry.Key)); // check for existing
-
-            if (existing != null)
-                existing = entry;
-            else
-                idx.Entries.Add(entry);
-
-
-            idx.Changed = true;
-        }
-
-        public void Write()
-        {
-            foreach (var index in LocalIndices)
-            {
-                if (!index.Changed)
-                    continue;
-
-                uint pC = 0;
-                Jenkins96 hasher = new Jenkins96();
-
-                using (var ms = new MemoryStream())
-                using (var bw = new BinaryWriter(ms))
-                {
-                    bw.Write(index.HeaderHashSize);
-                    bw.Write((uint)0); // HeaderHash
-                    bw.Write(index._2);
-                    bw.Write(index.BucketIndex);
-                    bw.Write(index._4);
-                    bw.Write(index.EntrySizeBytes);
-                    bw.Write(index.EntryOffsetBytes);
-                    bw.Write(index.EntryKeyBytes);
-                    bw.Write(index.ArchiveFileHeaderBytes);
-                    bw.Write(index.ArchiveTotalSizeMaximum);
-                    bw.Write(new byte[8]);
-                    bw.Write((uint)index.Entries.Count * 18);
-                    bw.Write((uint)0); // EntriesHash
-
-                    // entries
-                    index.Entries.Sort(new HashComparer());
-                    foreach (var entry in index.Entries)
-                    {
-                        bw.Write(entry.Key);
-                        bw.WriteUInt40BE(entry.ArchiveOffset);
-                        bw.Write(entry.Size);
-                    }
-
-                    // update EntriesHash
-                    bw.BaseStream.Position = 0x28;
-                    for (int i = 0; i < index.Entries.Count; i++)
-                    {
-                        byte[] entryhash = new byte[18];
-                        bw.BaseStream.Read(entryhash, 0, entryhash.Length);
-                        hasher.ComputeHash(entryhash, out pC);
-                    }
-                    bw.BaseStream.Position = 0x24;
-                    bw.Write(pC);
-
-                    // update HeaderHash
-                    bw.BaseStream.Position = 8;
-                    byte[] headerhash = new byte[index.HeaderHashSize];
-                    bw.BaseStream.Read(headerhash, 0, headerhash.Length);
-
-                    hasher.ComputeHash(headerhash, out pC, true);
-                    bw.BaseStream.Position = 4;
-                    bw.Write(pC);
-
-                    // minimum file length constraint
-                    if (bw.BaseStream.Length < CHUNK_SIZE)
-                        bw.BaseStream.SetLength(CHUNK_SIZE);
-
-                    // save file to output
-                    var bucket = index.BucketIndex.ToString("X2");
-                    var version = long.Parse(Path.GetFileNameWithoutExtension(index.BaseFile).Substring(2), NumberStyles.HexNumber);
-                    string filename = bucket + version.ToString("X8") + ".idx";
-
-                    var path = Path.Combine(CASContainer.Settings.OutputPath, Helper.GetCDNPath(filename.ToLowerInvariant(), "data"));
-
-                    using (var fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
-                    {
-                        fs.Seek(0, SeekOrigin.End);
-                        ms.Position = 0;
-                        ms.CopyTo(fs);
-                        fs.Flush();
-                    }
-
-                    index.Changed = false;
-                }
-            }
-        }
-
-
         public LocalIndexEntry GetIndexInfo(MD5Hash md5)
         {
             byte[] hash = md5.Value.Take(9).ToArray();
             var idx = LocalIndices.FirstOrDefault(x => x.BucketIndex == GetBucket(hash));
             return idx?.Entries.FirstOrDefault(x => x.Key.SequenceEqual(hash));
-        }
-
-        public List<LocalIndexSpace> GetEmptySpace(ulong minsize = 0x100)
-        {
-			// implementation of shmem
-
-            List<LocalIndexSpace> space = new List<LocalIndexSpace>();
-
-            var datagroups = LocalIndices.SelectMany(x => x.Entries).GroupBy(x => x.Archive).Select(x => x.OrderBy(y => y.Offset).ToList());
-            foreach (var group in datagroups)
-            {
-                for (int i = 0; i < group.Count - 1; i++)
-                {
-                    var current = group[i];
-                    ulong nextOffset = group[i + 1].Offset;
-
-                    if (current.Offset + current.Size + minsize < nextOffset)
-                    {
-                        space.Add(new LocalIndexSpace()
-                        {
-                            Archive = current.Archive,
-                            Offset = current.Offset,
-                            Size = nextOffset - (current.Offset - current.Size)
-                        });
-                    }
-                }
-            }
-
-            return space;
         }
 
         private void GetFiles()

@@ -12,8 +12,6 @@ using System.Data.Common;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 
 namespace CASCHost
 {
@@ -24,11 +22,7 @@ namespace CASCHost
 		public IReadOnlyCollection<CacheEntry> Entries => RootFiles.Values;
 		public uint MaxId => RootFiles.Values.Count == 0 ? 0 : RootFiles.Values.Max(x => x.FileDataId);
 
-		public bool HasFiles => RootFiles.Count > 0;
-		public bool HasId(uint fileid) => RootFiles.Any(x => x.Value.FileDataId == fileid);
-
 		private IWebHostEnvironment env;
-		private string Patchpath => Path.Combine(CASContainer.Settings.OutputPath, ".patch");
 		private Dictionary<string, CacheEntry> RootFiles;
 		private Queue<string> queries = new Queue<string>();
 		private bool firstrun = true;

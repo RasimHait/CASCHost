@@ -1,11 +1,8 @@
 ﻿using CASCEdit.ZLib;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
-using CASCEdit.Structs;
 using CASCEdit.Helpers;
 
 namespace CASCEdit.IO
