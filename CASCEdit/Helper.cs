@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using CASCEdit.Helpers;
 
 namespace CASCEdit
 {
@@ -49,6 +50,20 @@ namespace CASCEdit
             }
 
             return path;
+        }
+
+        /// <summary>
+        /// Deletes a file we generated for the previous build once it's been replaced, otherwise every rebuild leaves
+        /// another copy behind. Blizzard's original isn't in the output so it's never touched.
+        /// </summary>
+        public static void DeletePreviousOutput(string previousEKey, MD5Hash currentEKey)
+        {
+            if (string.IsNullOrEmpty(previousEKey) || previousEKey == currentEKey.ToString())
+                return;
+
+            string path = Path.Combine(CASContainer.Settings.OutputPath, GetCDNPath(previousEKey, "data"));
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 }

@@ -230,7 +230,8 @@ namespace CASCEdit.Handlers
 			using (var md5 = MD5.Create())
 				res.CEKey = new MD5Hash(md5.ComputeHash(entries.SelectMany(x => x).ToArray()));
 
-			File.Delete(Path.Combine(CASContainer.Settings.OutputPath, CASContainer.BuildConfig["download"][0]));
+			// remove our previous download manifest (output files are named by their EKey)
+			Helper.DeletePreviousOutput(CASContainer.BuildConfig["download"].ElementAtOrDefault(1), res.EKey);
 
 			CASContainer.Logger.LogInformation($"Download: EKey: {res.EKey} CEKey: {res.CEKey}");
 			CASContainer.BuildConfig.Set("download-size", res.DecompressedSize.ToString());

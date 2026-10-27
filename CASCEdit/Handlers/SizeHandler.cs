@@ -152,6 +152,9 @@ namespace CASCEdit.Handlers
 			using (var md5 = MD5.Create())
 				res.CEKey = new MD5Hash(md5.ComputeHash(data));
 
+			// remove our previous size manifest
+			Helper.DeletePreviousOutput(CASContainer.BuildConfig["size"].ElementAtOrDefault(1), res.EKey);
+
 			CASContainer.Logger.LogInformation($"Size: EKey: {res.EKey} CEKey: {res.CEKey}");
 			CASContainer.BuildConfig.Set("size-size", res.DecompressedSize.ToString());
 			CASContainer.BuildConfig.Set("size-size", (res.CompressedSize - 30).ToString(), 1);
